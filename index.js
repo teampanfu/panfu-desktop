@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
-const { autoUpdater } = require('electron-updater');
+const { installStartupUpdate } = require('./src/startup-update');
 const windowStateKeeper = require('electron-window-state');
 const DiscordRPCManager = require('./src/discord-rpc');
 const { createBrowserWindow, createMenu, setupDiscordRPCHandlers, setupNavigationRPCHandler } = require('./src/window-manager');
@@ -45,12 +45,6 @@ app.on('window-all-closed', () => {
   }
 });
 
-app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) {
-    createWindow();
-  }
-});
-
 // Setup IPC handlers
 const setupIPCHandlers = () => {
   ipcMain.on('flash-taskbar', () => {
@@ -72,14 +66,17 @@ if (!gotTheLock) {
   // App initialization
   initializeFlashPlugin(app);
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
+    if (await installStartupUpdate()) return;
+
     createMenu();
     setupIPCHandlers();
     createWindow();
 
-    // Check for updates (production only)
-    if (app.isPackaged) {
-      autoUpdater.checkForUpdates();
-    }
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) {
+        createWindow();
+      }
+    });
   });
 }

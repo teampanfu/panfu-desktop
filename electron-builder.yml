@@ -2,6 +2,11 @@ appId: com.pandaland.desktop
 productName: Panfu Desktop
 npmRebuild: false
 
+publish:
+  provider: github
+  owner: teampanfu
+  repo: panfu-desktop
+
 directories:
   output: release
 
@@ -15,6 +20,7 @@ extraResources:
 mac:
   target:
     - dmg
+    - zip
   category: public.app-category.games
 
 win:
