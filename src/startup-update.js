@@ -1,4 +1,4 @@
-const { app, autoUpdater: nativeUpdater } = require('electron');
+const { app, autoUpdater: nativeUpdater, dialog, shell } = require('electron');
 
 const updateCheckTimeout = 8_000;
 
@@ -61,8 +61,46 @@ function installAndRelaunch(updater) {
   });
 }
 
+const manualUpdates = process.platform === 'darwin' || Boolean(process.env.PORTABLE_EXECUTABLE_FILE);
+
+async function checkForManualUpdate() {
+  if (!app.isPackaged || !manualUpdates) return;
+
+  try {
+    const { autoUpdater } = require('electron-updater');
+    autoUpdater.autoDownload = false;
+    autoUpdater.autoInstallOnAppQuit = false;
+    // Portable builds may not include app-update.yml.
+    autoUpdater.setFeedURL({ provider: 'github', owner: 'teampanfu', repo: 'panfu-desktop' });
+    const update = await checkForStartupUpdate(autoUpdater);
+    if (update?.isUpdateAvailable) return update.updateInfo.version;
+  } catch (error) {
+    console.warn('Update check failed:', error.message);
+  }
+}
+
+async function offerDownload(window) {
+  const version = await checkForManualUpdate();
+  if (!version || window.isDestroyed()) return;
+
+  const german = app.getLocale().startsWith('de');
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'info',
+    title: 'Panfu Desktop',
+    message: german
+      ? `Panfu Desktop ${version} ist verfügbar.`
+      : `Panfu Desktop ${version} is available.`,
+    buttons: german ? ['Herunterladen', 'Später'] : ['Download', 'Later'],
+    cancelId: 1,
+  });
+
+  if (response === 0) {
+    await shell.openExternal('https://github.com/teampanfu/panfu-desktop/releases/latest');
+  }
+}
+
 async function installStartupUpdate() {
-  if (!app.isPackaged || process.env.PORTABLE_EXECUTABLE_FILE) return false;
+  if (!app.isPackaged || manualUpdates) return false;
 
   try {
     const { autoUpdater } = require('electron-updater');
@@ -83,4 +121,4 @@ async function installStartupUpdate() {
   }
 }
 
-module.exports = { installStartupUpdate };
+module.exports = { installStartupUpdate, offerDownload };

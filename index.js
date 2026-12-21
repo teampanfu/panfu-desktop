@@ -1,5 +1,5 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
-const { installStartupUpdate } = require('./src/startup-update');
+const { installStartupUpdate, offerDownload } = require('./src/startup-update');
 const windowStateKeeper = require('electron-window-state');
 const DiscordRPCManager = require('./src/discord-rpc');
 const { createBrowserWindow, createMenu, setupDiscordRPCHandlers, setupNavigationRPCHandler } = require('./src/window-manager');
@@ -71,7 +71,10 @@ if (!gotTheLock) {
 
     createMenu();
     setupIPCHandlers();
-    createWindow();
+    const window = createWindow();
+    window.once('ready-to-show', () => {
+      offerDownload(window).catch((error) => console.warn('Update notice failed:', error.message));
+    });
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
